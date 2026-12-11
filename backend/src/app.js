@@ -59,10 +59,10 @@ app.get('/api/health', (req, res) => {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDist = path.resolve(__dirname, '../../frontend/dist');
 
-if (fs.existsSync(frontendDist)) {
+if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
   app.use(express.static(frontendDist));
   app.use((req, res, next) => {
-    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+    if (req.method === 'GET' && req.path !== '/api' && !req.path.startsWith('/api/')) {
       res.sendFile(path.join(frontendDist, 'index.html'));
       return;
     }
