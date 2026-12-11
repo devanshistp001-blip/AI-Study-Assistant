@@ -1,8 +1,14 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL
-  || import.meta.env.VITE_API_BASE_URL
-  || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api');
+const configuredApiUrl = (
+  import.meta.env.VITE_API_URL
+  || (!import.meta.env.PROD && import.meta.env.VITE_API_BASE_URL)
+  || ''
+).trim();
+
+const API_BASE_URL = import.meta.env.PROD
+  ? (configuredApiUrl || '/api')
+  : (configuredApiUrl || 'http://localhost:5000/api');
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
