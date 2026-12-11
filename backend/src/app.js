@@ -57,10 +57,18 @@ app.get('/api/health', (req, res) => {
 });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const frontendDist = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
+const frontendDist = path.resolve(__dirname, '../../frontend/dist');
 
 if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
+  const assetsDir = path.resolve(frontendDist, 'assets');
+
+  app.use('/assets', express.static(assetsDir, {
+    fallthrough: false,
+    index: false,
+  }));
+
   app.use(express.static(frontendDist));
+
   app.use((req, res, next) => {
     if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/')) {
       next();
@@ -68,19 +76,11 @@ if (process.env.NODE_ENV === 'production' && fs.existsSync(frontendDist)) {
     }
 
     if (req.path.startsWith('/assets/') || /\.(?:js|mjs|css|map|json|ico|png|jpe?g|gif|svg|webp|woff2?|ttf|eot)$/i.test(req.path)) {
-      res.status(404).json({
-        success: false,
-        message: 'Static asset not found',
-      });
+      next();
       return;
     }
 
-    if (req.accepts('html')) {
-      res.sendFile(path.join(frontendDist, 'index.html'));
-      return;
-    }
-
-    next();
+    res.sendFile(path.resolve(frontendDist, 'index.html'));
   });
 }
 
