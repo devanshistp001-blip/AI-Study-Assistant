@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { errorHandler } from './middleware/errorHandler.js';
 
 // Import routes
@@ -15,9 +18,25 @@ const app = express();
 
 // Middleware
 app.use(helmet());
+
+const configuredOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true,
+  origin(origin, callback) {
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+
+    const allowed = configuredOrigins.includes(origin)
+      || /^https:\/\/[^/]+\.(?:replit\.dev|replit\.app|repl\.co)$/.test(origin);
+
+    callback(allowed ? null : new Error('Origin not allowed by CORS'), allowed ? origin : false);
+  },
 }));
 app.use(express.json());
 
@@ -36,6 +55,20 @@ app.get('/api/health', (req, res) => {
     message: 'Server is running',
   });
 });
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDist = path.resolve(__dirname, '../../frontend/dist');
+
+if (fs.existsSync(frontendDist)) {
+  app.use(express.static(frontendDist));
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      res.sendFile(path.join(frontendDist, 'index.html'));
+      return;
+    }
+    next();
+  });
+}
 
 // 404 handler
 app.use((req, res) => {
